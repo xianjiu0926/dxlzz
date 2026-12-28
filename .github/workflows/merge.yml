@@ -1,0 +1,37 @@
+name: merge-apk
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download parts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir parts
+          gh release download v1 -R ${{ github.repository }} --pattern 'dxlzz.apk.part*' --dir parts
+          ls -l parts
+
+      - name: Concat and verify
+        run: |
+          cat parts/dxlzz.apk.part* > dxlzz.apk
+          echo "e12ca7eaa4d8bbadf1be622c6088c181ce83ae35782521b9343e92c70985f6de  dxlzz.apk" | sha256sum -c -
+
+      - name: Upload merged asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload v1 dxlzz.apk -R ${{ github.repository }} --clobber
+
+      - name: Delete parts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for id in $(gh api "repos/${{ github.repository }}/releases/501438630/assets" --paginate --jq '.[] | select(.name | startswith("dxlzz.apk.part")) | .id'); do
+            gh api -X DELETE "repos/${{ github.repository }}/releases/assets/$id"
+          done
